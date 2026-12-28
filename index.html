@@ -12,6 +12,9 @@
   <meta property="og:url" content="https://firqi13.github.io/porto/" />
   <meta property="og:title" content="Firqi Ariawan Nugroho — Multimedia Specialist &amp; 3D Artist" />
   <meta property="og:description" content="Multimedia Specialist, 3D Artist &amp; Animator, Motion Graphics, Lottie Animator, Video Editing, Basic VFX, AI for Video &amp; 3D Creation." />
+  <link rel="preconnect" href="https://api.web3forms.com" crossorigin />
+  <link rel="dns-prefetch" href="https://api.web3forms.com" />
+  <link rel="preconnect" href="https://web3forms.com" crossorigin />
   <style>
     :root {
       --bg-void: #09090f;
@@ -1174,6 +1177,19 @@
       margin-top: 2px;
     }
     .char-count.warn { color: var(--pink-soft); }
+    .captcha-wrap { max-width: 100%; overflow-x: auto; }
+    .btn-spinner {
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      border: 2.5px solid rgba(10, 10, 16, 0.25);
+      border-top-color: #0a0a10;
+      border-radius: 50%;
+      animation: btnSpin 0.65s linear infinite;
+      vertical-align: -2px;
+      margin-right: 6px;
+    }
+    @keyframes btnSpin { to { transform: rotate(360deg); } }
 
     /* 3-Column Footer matching reference */
     .footer-wrap {
@@ -2202,13 +2218,12 @@
               </a>
             </div>
 
-            <form id="contactForm" action="https://formsubmit.co/firqinugroho369@gmail.com" method="POST">
-              <!-- Tips: setelah aktivasi FormSubmit, ganti email di action di atas dengan kode alias acak dari email aktivasi -->
-              <input type="hidden" name="_subject" value="[Portfolio Inquiry] Brief Project Baru" />
-              <input type="hidden" name="_template" value="table" />
-              <input type="hidden" name="_captcha" value="true" />
-              <input type="hidden" name="_next" value="https://firqi13.github.io/porto/" />
-              <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" />
+            <form id="contactForm" action="https://api.web3forms.com/submit" method="POST">
+              <!-- Daftar gratis di https://web3forms.com lalu ganti YOUR_ACCESS_KEY_HERE dengan Access Key milikmu -->
+              <input type="hidden" name="access_key" value="675c2d23-a177-4e84-b1c8-f42060d10cde" />
+              <input type="hidden" name="subject" value="[Portfolio Inquiry] Brief Project Baru" />
+              <input type="hidden" name="from_name" value="Portfolio Firqi" />
+              <input type="checkbox" name="botcheck" style="display:none" tabindex="-1" autocomplete="off" />
               <div class="form-grid">
                 <div class="field">
                   <label for="senderName" data-i18n="lblName">Nama / Perusahaan</label>
@@ -2224,7 +2239,10 @@
                 <textarea id="briefMsg" name="pesan" minlength="15" maxlength="1500" placeholder="Jelaskan kebutuhan aset, target format, dan timeline..." required></textarea>
                 <div id="briefCount" class="char-count">0 / 1500</div>
               </div>
-              <div class="form-footer" style="justify-content:flex-end;">
+              <div class="form-footer">
+                <div class="captcha-wrap">
+                  <div class="h-captcha" data-captcha="true" data-theme="dark"></div>
+                </div>
                 <button id="submitBriefBtn" type="submit" class="btn btn-lime" data-i18n="btnSend">Kirim Brief ★</button>
               </div>
             </form>
@@ -2974,7 +2992,7 @@
     document.getElementById("copyEmailBtn").addEventListener("click", () => copyText("firqinugroho369@gmail.com", lang === "id" ? "Email disalin" : "Email copied"));
     document.getElementById("miniCopyEmail").addEventListener("click", () => copyText("firqinugroho369@gmail.com", lang === "id" ? "Email disalin" : "Email copied"));
 
-    /* Contact Form -> FormSubmit with CAPTCHA, honeypot, min fill timer, length guard & 60s cooldown */
+    /* Contact Form -> Web3Forms AJAX (fast, no redirect/404) with honeypot, hCaptcha, min fill timer, length guard & 60s cooldown */
     const contactForm = document.getElementById("contactForm");
     const submitBriefBtn = document.getElementById("submitBriefBtn");
     const briefMsgInput = document.getElementById("briefMsg");
@@ -2982,8 +3000,6 @@
     const formLoadedAt = Date.now();
     const COOLDOWN_MS = 60 * 1000;
     const COOLDOWN_KEY = "firqi_brief_last_sent";
-    const PENDING_KEY = "firqi_brief_pending";
-    const PENDING_TTL_MS = 15 * 60 * 1000;
 
     function updateBriefCount() {
       const len = briefMsgInput.value.length;
@@ -2993,48 +3009,34 @@
     briefMsgInput.addEventListener("input", updateBriefCount);
     updateBriefCount();
 
-    // Show confirmation toast when redirected back from FormSubmit after CAPTCHA
-    const urlParams = new URLSearchParams(window.location.search);
-    let pendingSentAt = 0;
-    try {
-      pendingSentAt = Number(localStorage.getItem(PENDING_KEY) || 0);
-    } catch (_) {}
-    const cameFromPending = pendingSentAt > 0 && (Date.now() - pendingSentAt < PENDING_TTL_MS);
-    if (urlParams.get("sent") === "1" || cameFromPending) {
-      showToast(
-        lang === "id"
-          ? "Brief berhasil dikirim ke email Firqi! ★"
-          : "Brief sent successfully to Firqi's email! ★"
-      );
-      try {
-        localStorage.removeItem(PENDING_KEY);
-        localStorage.setItem(COOLDOWN_KEY, String(Date.now()));
-      } catch (_) {}
-      if (urlParams.has("sent")) {
-        urlParams.delete("sent");
-        const cleanQuery = urlParams.toString();
-        const cleanUrl = window.location.pathname + (cleanQuery ? `?${cleanQuery}` : "") + window.location.hash;
-        window.history.replaceState({}, document.title, cleanUrl);
-      }
-      const kontakEl = document.getElementById("kontak");
-      if (kontakEl) {
-        setTimeout(() => kontakEl.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
-      }
+    function resetSubmitBtn() {
+      submitBriefBtn.disabled = false;
+      submitBriefBtn.style.opacity = "";
+      submitBriefBtn.textContent = (i18n[lang] && i18n[lang].btnSend) ? i18n[lang].btnSend : "Kirim Brief ★";
     }
 
-    contactForm.addEventListener("submit", (e) => {
-      const honey = contactForm.querySelector('input[name="_honey"]').value;
-      if (honey) {
-        e.preventDefault();
-        return; // Honeypot bot guard
-      }
+    contactForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const botcheck = contactForm.querySelector('input[name="botcheck"]');
+      if (botcheck && botcheck.checked) return; // Honeypot bot guard
 
       if (window.location.protocol === "file:") {
-        e.preventDefault();
         showToast(
           lang === "id"
             ? "Kirim form aktif setelah dibuka lewat link web online (GitHub Pages)."
             : "Form delivery works once opened via an online web URL (GitHub Pages)."
+        );
+        return;
+      }
+
+      const accessKeyEl = contactForm.querySelector('input[name="access_key"]');
+      const accessKey = accessKeyEl ? accessKeyEl.value.trim() : "";
+      if (!accessKey || accessKey === "YOUR_ACCESS_KEY_HERE") {
+        showToast(
+          lang === "id"
+            ? "Isi Access Key Web3Forms dulu di index.html agar form bisa mengirim email."
+            : "Please add your Web3Forms Access Key in index.html first."
         );
         return;
       }
@@ -3044,7 +3046,6 @@
       const msg = briefMsgInput.value.trim();
 
       if (Date.now() - formLoadedAt < 3000) {
-        e.preventDefault();
         showToast(
           lang === "id"
             ? "Tunggu sebentar sebelum mengirim brief ya."
@@ -3054,11 +3055,20 @@
       }
 
       if (!name || !contact || msg.length < 15) {
-        e.preventDefault();
         showToast(
           lang === "id"
             ? "Isi detail project minimal 15 karakter ya."
             : "Please write at least 15 characters for the project brief."
+        );
+        return;
+      }
+
+      const hCapEl = contactForm.querySelector('[name="h-captcha-response"]');
+      if (hCapEl && !hCapEl.value) {
+        showToast(
+          lang === "id"
+            ? "Centang verifikasi hCaptcha dulu ya."
+            : "Please complete the hCaptcha verification first."
         );
         return;
       }
@@ -3069,7 +3079,6 @@
       } catch (_) {}
       const remaining = COOLDOWN_MS - (Date.now() - lastSent);
       if (remaining > 0) {
-        e.preventDefault();
         const secs = Math.ceil(remaining / 1000);
         showToast(
           lang === "id"
@@ -3079,30 +3088,68 @@
         return;
       }
 
-      // Dynamic subject + dynamic _next URL (prevents 404 even if repo name or domain changes)
-      const subjEl = contactForm.querySelector('input[name="_subject"]');
-      if (subjEl) subjEl.value = `[Portfolio Inquiry] Brief dari ${name}`;
-      const nextEl = contactForm.querySelector('input[name="_next"]');
-      if (nextEl && /^https?:$/.test(window.location.protocol)) {
-        const cleanPath = window.location.pathname.endsWith("index.html")
-          ? window.location.pathname.slice(0, -"index.html".length)
-          : window.location.pathname;
-        nextEl.value = `${window.location.origin}${cleanPath}`;
-      }
-      try {
-        localStorage.setItem(COOLDOWN_KEY, String(Date.now()));
-        localStorage.setItem(PENDING_KEY, String(Date.now()));
-      } catch (_) {}
       submitBriefBtn.disabled = true;
-      submitBriefBtn.style.opacity = "0.75";
-      submitBriefBtn.textContent = lang === "id" ? "Membuka verifikasi..." : "Opening verification...";
-    });
+      submitBriefBtn.style.opacity = "0.85";
+      submitBriefBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span>${lang === "id" ? "Mengirim..." : "Sending..."}`;
 
-    window.addEventListener("pageshow", () => {
-      submitBriefBtn.disabled = false;
-      submitBriefBtn.style.opacity = "";
-      if (i18n[lang] && i18n[lang].btnSend) submitBriefBtn.textContent = i18n[lang].btnSend;
+      const payload = {
+        access_key: accessKey,
+        subject: `[Portfolio Inquiry] Brief dari ${name}`,
+        from_name: "Portfolio Firqi",
+        botcheck: false,
+        name,
+        kontak: contact,
+        message: msg
+      };
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) {
+        payload.replyto = contact;
+      }
+      if (hCapEl && hCapEl.value) {
+        payload["h-captcha-response"] = hCapEl.value;
+      }
+
+      try {
+        const res = await fetch("https://api.web3forms.com/submit", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          try {
+            localStorage.setItem(COOLDOWN_KEY, String(Date.now()));
+          } catch (_) {}
+          contactForm.reset();
+          updateBriefCount();
+          if (window.hcaptcha && typeof window.hcaptcha.reset === "function") {
+            window.hcaptcha.reset();
+          }
+          showToast(
+            lang === "id"
+              ? "Brief berhasil dikirim ke email Firqi! ★"
+              : "Brief sent successfully to Firqi's email! ★"
+          );
+        } else {
+          showToast(
+            data.message || (lang === "id"
+              ? "Gagal mengirim brief, coba lagi atau hubungi via WhatsApp."
+              : "Failed to send brief, please retry or reach out via WhatsApp.")
+          );
+        }
+      } catch (_) {
+        showToast(
+          lang === "id"
+            ? "Koneksi bermasalah. Coba lagi atau hubungi via WhatsApp."
+            : "Network error. Please retry or contact via WhatsApp."
+        );
+      } finally {
+        resetSubmitBtn();
+      }
     });
   </script>
+  <script src="https://web3forms.com/client/script.js" async defer></script>
 </body>
 </html>
